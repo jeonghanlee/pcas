@@ -21,6 +21,8 @@ typedef unsigned long arrayElementCount;
 #include "gddApps.h"        // gdd predefined application type codes
 #include "errlog.h"
 #include "epicsStdio.h"
+#include "asLib.h"
+#include "osiSock.h"
 #include "osiPoolStatus.h"  // is there sufficent space in pool 
 
 #define epicsExportSharedSymbols
@@ -85,8 +87,25 @@ casStrmClient::casStrmClient (
     reqPayloadNeedsByteSwap ( true ),
     responseIsPending ( false )
 {
-    this->pHostName = new char [1u];
-    *this->pHostName = '\0';
+    // With asCheckClientIP the access rules see the numeric address of the
+    // peer; otherwise the name is empty until the client sends one.
+#ifdef CAS_HAS_CHECK_CLIENT_IP
+    if ( asCheckClientIP ) {
+        const unsigned size = 32u;
+        const struct sockaddr_in sock = clientAddr.getSockIP ();
+        this->pHostName = new char [size];
+        ipAddrToDottedIP ( & sock, this->pHostName, size );
+        char * pPort = strchr ( this->pHostName, ':' );
+        if ( pPort ) {
+            *pPort = '\0';
+        }
+    }
+    else
+#endif
+    {
+        this->pHostName = new char [1u];
+        *this->pHostName = '\0';
+    }
 
     this->pUserName = new ( std::nothrow ) char [1u];
     if ( ! this->pUserName ) {
@@ -1436,9 +1455,11 @@ caStatus casStrmClient :: searchAction ( epicsGuard < casClientMutex > & guard )
     }
 
     if ( this->getCAS().getDebugLevel() > 6u ) {
-        this->hostName ( this->pHostName, sizeof ( pHostName ) );
+        // a local buffer: pHostName is what the access rules see
+        char peerName[64u];
+        this->hostName ( peerName, sizeof ( peerName ) );
         printf ( "\"%s\" is searching for \"%s\"\n", 
-            pHostName, pChanName );
+            peerName, pChanName );
     }
 
     //
@@ -1538,6 +1559,13 @@ caStatus casStrmClient::hostNameAction ( epicsGuard < casClientMutex > & guard )
         return this->sendErr ( guard, mp, invalidResID, 
                         ECA_UNAVAILINSERV, "%s", pName );
     }
+
+#ifdef CAS_HAS_CHECK_CLIENT_IP
+    // the address taken from the socket is not replaced by a claimed name
+    if ( asCheckClientIP ) {
+        return S_cas_success;
+    }
+#endif
 
     size = strlen(pName)+1u;
     /*

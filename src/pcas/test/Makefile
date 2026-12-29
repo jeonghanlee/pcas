@@ -26,6 +26,10 @@ TESTPROD_HOST += casMessageSizeTest
 casMessageSizeTest_SRCS += casMessageSizeTest.cc
 TESTS += casMessageSizeTest
 
+TESTPROD_HOST += casCheckClientIPTest
+casCheckClientIPTest_SRCS += casCheckClientIPTest.cc
+TESTS += casCheckClientIPTest
+
 # This test compiles library internals that a Windows DLL does not export,
 # in files that are written to be part of that DLL
 ifneq ($(OS_CLASS),WIN32)

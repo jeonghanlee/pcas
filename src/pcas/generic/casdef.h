@@ -26,6 +26,7 @@
 //
 // EPICS
 //
+#include "epicsVersion.h"       // EPICS version macros
 #include "errMdef.h"            // EPICS error codes 
 #include "gdd.h"                // EPICS data descriptors 
 #include "alarm.h"              // EPICS alarm severity/condition 
@@ -37,6 +38,16 @@
 
 #include "caNetAddr.h"
 #include "casEventMask.h"   // EPICS event select class 
+
+// The server library obeys asCheckClientIP of libCom: for a client that
+// connects while it is set, the host passed to casPV::createChannel() is the
+// numeric address of the client. Set it before creating the caServer: a
+// client that connected earlier keeps the host name it had sent, or an
+// empty one.
+// EPICS Base has asCheckClientIP since 7.0.3.1.
+#if EPICS_VERSION_INT >= VERSION_INT(7,0,3,1)
+#   define CAS_HAS_CHECK_CLIENT_IP
+#endif
 
 typedef aitUint32 caStatus;
 
